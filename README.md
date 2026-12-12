@@ -75,7 +75,9 @@ sequenceDiagram
 
 ## 1. Cài đặt (≈ 5 phút)
 
-Yêu cầu Python 3.11–3.14, trình duyệt Chrome/Edge có micro, và **một OpenAI API key**.
+Yêu cầu Python 3.11–3.14, trình duyệt Chrome/Edge có micro, và API key của provider.
+Mặc định dùng OpenAI; có thể dùng Groq cho LLM/STT với Piper local cho TTS theo hướng dẫn
+ở mục cấu hình bên dưới.
 
 macOS / Linux (bash):
 
@@ -102,6 +104,7 @@ Copy-Item .env.example .env
 Nếu PowerShell chặn `Activate.ps1`, chạy `Set-ExecutionPolicy -Scope Process RemoteSigned` rồi kích hoạt lại.
 
 Mở `.env`, thay `OPENAI_API_KEY=sk-replace_me` bằng key thật. Các giá trị khác giữ mặc định.
+Với Groq, xem hướng dẫn trong mục `.env` bên dưới; không dùng Groq key cho OpenAI TTS.
 
 Kiểm tra:
 
@@ -120,7 +123,9 @@ Mở <http://localhost:7860/client>, bấm **Connect**, cho phép micro và nói
 *"Voice agent là gì?"*, *"Làm sao để giảm độ trễ?"*, *"Giá vàng hôm nay bao nhiêu?"*.
 
 Transcript mỗi phiên được ghi tại `logs/transcript-<session>.jsonl`. Log terminal in
-`TTFB` của STT/LLM/TTS — dùng để điền bảng latency.
+`TTFB` của STT/LLM/TTS để theo dõi từng service trong phiên realtime. Benchmark tổng hợp
+LLM/tool/Piper sau STT chạy bằng `python scripts/benchmark_post_stt_latency.py`; số đo này
+không bao gồm microphone, VAD, STT hay WebRTC.
 
 Lệnh offline hữu ích (không cần mic, không gọi API):
 
@@ -136,12 +141,19 @@ voice-agent eval                   # retrieval accuracy trên eval/questions.jso
 | Agent | `AGENT_NAME`, `AGENT_PERSONA`, `AGENT_GREETING`, `AGENT_LANGUAGE` | Tên, tính cách, câu chào, ngôn ngữ |
 | Kiến thức | `KNOWLEDGE_PATH`, `KB_TOP_K`, `KB_MIN_SCORE` | File tài liệu, số kết quả, ngưỡng "tìm thấy" |
 | LLM | `LLM_PROVIDER` (`openai`/`anthropic`), `LLM_MODEL`, `LLM_BASE_URL`, `LLM_TEMPERATURE`, `LLM_MAX_TOKENS` | `LLM_BASE_URL` dùng cho endpoint tương thích OpenAI (Groq, OpenRouter, Ollama…) |
-| STT | `STT_PROVIDER` (`openai`/`deepgram`), `STT_MODEL` | Nhận dạng giọng nói |
-| TTS | `TTS_PROVIDER` (`openai`/`cartesia`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | Giọng đọc |
+| STT | `STT_PROVIDER` (`openai`/`deepgram`), `STT_MODEL`, `STT_BASE_URL` | Nhận dạng giọng nói; `STT_BASE_URL` dùng endpoint OpenAI-compatible như Groq |
+| TTS | `TTS_PROVIDER` (`openai`/`cartesia`/`piper`), `TTS_MODEL`, `TTS_VOICE`, `TTS_SPEED`, `TTS_INSTRUCTIONS` | Piper chạy cục bộ; các tuỳ chọn khác dùng dịch vụ API |
 | Turn-taking | `VAD_STOP_SECS`, `VAD_CONFIDENCE`, `ALLOW_INTERRUPTIONS` | Khi nào coi là nói xong, có cho ngắt lời không |
 
 Cách chỉnh từng tham số và trade-off: [`docs/02-tuning.md`](docs/02-tuning.md).
 Mọi giá trị được kiểm tra khi khởi động; sai sẽ báo lỗi rõ ràng thay vì chạy lỗi giữa chừng.
+
+Với Groq, đặt `LLM_BASE_URL=https://api.groq.com/openai/v1`,
+`LLM_MODEL=openai/gpt-oss-20b`, `STT_BASE_URL=https://api.groq.com/openai/v1` và
+`STT_MODEL=whisper-large-v3-turbo`; dùng Groq key trong `OPENAI_API_KEY`. Có thể dùng
+`TTS_PROVIDER=piper` và `TTS_VOICE=vi_VN-vais1000-medium` để tổng hợp tiếng Việt tại máy,
+không cần API TTS. Piper tải voice model khi chạy lần đầu, cần internet và có giấy phép
+GPL-3.0; để trống `TTS_INSTRUCTIONS` vì Piper không hỗ trợ hướng dẫn giọng đọc.
 
 ## 4. Cấu trúc repo
 

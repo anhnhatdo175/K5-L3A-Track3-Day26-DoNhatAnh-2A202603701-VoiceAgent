@@ -1,34 +1,52 @@
-# Knowledge base mẫu — Voice Agent cơ bản
+# Knowledge base — Hướng dẫn Voice Agent Day 26
 
-Mỗi mục bắt đầu bằng "## Câu hỏi". Phần bên dưới là câu trả lời mà agent được phép dùng.
-Học viên thay file này bằng tài liệu của domain mình chọn (tối thiểu 15 mục).
-
-## Voice agent là gì?
-Voice agent là hệ thống trò chuyện bằng giọng nói: nghe người dùng nói, hiểu ý định, có thể gọi công cụ để lấy thông tin, rồi trả lời lại bằng giọng nói theo thời gian thực.
+## Voice agent là cái gì vậy?
+Voice agent là hệ thống trò chuyện bằng giọng nói: nhận giọng người dùng qua STT, xử lý bằng LLM, tra cứu knowledge base bằng tool, rồi phát câu trả lời bằng TTS theo thời gian thực.
 
 ## Pipeline cascade STT LLM TTS hoạt động như thế nào?
-Pipeline cascade gồm ba bước nối tiếp. Speech-to-Text chuyển giọng nói thành văn bản, mô hình ngôn ngữ LLM đọc văn bản và tạo câu trả lời, sau đó Text-to-Speech đọc câu trả lời thành giọng nói. Ưu điểm là dễ thay từng thành phần và dễ debug.
+Pipeline cascade nối Microphone và WebRTC với VAD, rồi STT chuyển giọng thành văn bản, LLM xử lý câu hỏi và gọi search_knowledge, TTS tổng hợp câu trả lời phát qua loa. Phiên trò chuyện được ghi ở transcript JSONL.
 
-## Speech-to-Text STT là gì?
-Speech-to-Text, hay nhận dạng giọng nói, là mô hình chuyển âm thanh thành văn bản. Ví dụ Whisper, GPT-4o Transcribe hoặc Deepgram Nova. Chất lượng STT ảnh hưởng trực tiếp tới việc agent hiểu đúng câu hỏi.
+## Speech-to-Text STT dùng để làm gì?
+Speech-to-Text là mô hình chuyển âm thanh thành văn bản. Dự án hỗ trợ OpenAI hoặc Deepgram cho STT.
 
-## Text-to-Speech TTS là gì?
-Text-to-Speech là mô hình tổng hợp giọng nói từ văn bản. Có thể chỉnh giọng đọc, tốc độ và phong cách. TTS dạng streaming giúp phát âm thanh ngay khi có câu đầu tiên, giảm thời gian chờ.
+## Text-to-Speech TTS tổng hợp giọng nói thế nào?
+Text-to-Speech là mô hình chuyển văn bản thành âm thanh. Dự án hỗ trợ OpenAI hoặc Cartesia và cho phép chỉnh model, giọng đọc, tốc độ cùng hướng dẫn cách đọc.
 
 ## VAD phát hiện giọng nói là gì?
-VAD, viết tắt của Voice Activity Detection, xác định lúc nào người dùng đang nói và lúc nào im lặng. Dự án này dùng Silero VAD. Tham số stop secs quyết định im lặng bao lâu thì coi là người dùng đã nói xong.
+Voice Activity Detection xác định người dùng đang nói hay im lặng. Dự án dùng Silero VAD và tham số VAD_STOP_SECS để quyết định thời gian im lặng trước khi kết thúc lượt.
 
 ## Độ trễ latency trong voice agent là gì?
-Độ trễ là khoảng thời gian từ lúc người dùng ngừng nói đến lúc nghe được âm thanh đầu tiên của bot. Hội thoại tự nhiên cần độ trễ dưới khoảng một giây. Độ trễ gồm thời gian chờ VAD, STT, thời gian ra token đầu tiên của LLM và thời gian ra âm thanh đầu tiên của TTS.
+Độ trễ là khoảng thời gian từ lúc người dùng ngừng nói đến lúc nghe âm thanh đầu tiên của bot. Nó gồm thời gian VAD, STT, tool search, LLM sinh token đầu và TTS sinh âm thanh đầu.
 
-## Làm sao để giảm độ trễ?
-Có thể giảm stop secs của VAD, chọn model LLM nhỏ và nhanh, giới hạn số token trả lời, dùng TTS streaming và đặt server gần người dùng. Đổi lại, stop secs quá nhỏ sẽ dễ cắt ngang khi người dùng ngập ngừng.
+## Làm sao giảm độ trễ để bot phản hồi nhanh hơn?
+Có thể giảm VAD_STOP_SECS, dùng model LLM nhỏ và nhanh, giới hạn LLM_MAX_TOKENS, bật streaming TTS và đặt dịch vụ gần người dùng.
 
 ## Barge-in hay ngắt lời là gì?
-Barge-in là khả năng người dùng nói chen ngang khi bot đang nói. Khi phát hiện người dùng nói, bot dừng phát âm thanh và lắng nghe câu mới. Trong dự án này bật tắt bằng biến ALLOW INTERRUPTIONS.
+Barge-in là khả năng người dùng nói chen ngang khi bot đang nói. Khi ALLOW_INTERRUPTIONS bằng true, bot dừng phát để lắng nghe câu mới.
 
-## Function calling giúp gì cho voice agent?
-Function calling cho phép LLM gọi công cụ như tra cứu tài liệu, kiểm tra đơn hàng hay đặt lịch. Nhờ vậy câu trả lời dựa trên dữ liệu thật thay vì mô hình tự đoán, giảm hiện tượng bịa thông tin.
+## Function calling tra cứu tài liệu để làm gì?
+Function calling cho phép LLM gọi công cụ search_knowledge để lấy thông tin từ FAQ. Câu trả lời phải dựa trên kết quả tìm kiếm thay vì tự đoán.
 
-## Pipecat là gì?
-Pipecat là framework mã nguồn mở bằng Python để xây dựng voice agent thời gian thực. Pipecat ghép các thành phần như transport, STT, LLM, TTS thành một pipeline và hỗ trợ nhiều nhà cung cấp dịch vụ khác nhau.
+## Pipecat là framework hay thư viện gì?
+Pipecat là framework Python mã nguồn mở để ghép transport, VAD, STT, LLM, tool và TTS thành voice agent thời gian thực.
+
+## Cài đặt dự án cần những gì?
+Môi trường chạy Python từ 3.11 đến dưới 3.14, trình duyệt Chrome hoặc Edge, micro và API key của provider đã chọn. Các dependency được cài bằng python -m pip install -e ".[dev]".
+
+## Cách chạy voice agent trên localhost?
+Chạy lệnh voice-agent run, rồi mở http://localhost:7860/client trong Chrome hoặc Edge, nhấn Connect và cho phép micro.
+
+## Các lệnh kiểm tra không cần API là gì?
+voice-agent ask "<câu>" xem kết quả tìm kiếm; voice-agent eval đánh giá retrieval; pytest -q chạy test offline; ruff check . kiểm tra lint.
+
+## Knowledge base cần đạt tối thiểu bao nhiêu mục?
+Knowledge base cần tối thiểu 15 mục, mỗi mục bắt đầu bằng một heading cấp hai ## và có câu trả lời bên dưới.
+
+## Bộ câu eval phải có bao nhiêu câu?
+Bộ eval tối thiểu gồm 15 câu và ít nhất 3 câu ngoài phạm vi. Câu trong phạm vi khai báo expect bằng đúng heading FAQ; câu ngoài phạm vi khai báo expect null.
+
+## Submission check kiểm tra những gì?
+voice-agent submission-check kiểm tra tài liệu không còn TODO, FAQ và eval đủ số lượng, retrieval đạt ít nhất 80 phần trăm, report có link video Google Drive và .env chưa được commit.
+
+## Hỏi câu ngoài tài liệu thì bot xử lý thế nào?
+Agent phải lịch sự nói rằng chưa có thông tin trong tài liệu và không đoán hoặc bịa dữ kiện. Có thể gợi ý chủ đề nằm trong knowledge base.

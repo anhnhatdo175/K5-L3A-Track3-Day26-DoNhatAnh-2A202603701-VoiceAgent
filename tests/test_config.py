@@ -64,6 +64,31 @@ def test_cartesia_requires_uuid_voice(base_env):
         load_config(env).validate()
 
 
+def test_piper_does_not_require_a_tts_api_key(base_env):
+    cfg = load_config(
+        {
+            **base_env,
+            "TTS_PROVIDER": "piper",
+            "TTS_VOICE": "vi_VN-vais1000-medium",
+            "TTS_INSTRUCTIONS": "",
+        }
+    )
+    cfg.validate()
+    assert cfg.required_providers() == {"openai", "piper"}
+
+
+def test_piper_rejects_unsupported_instructions(base_env):
+    cfg = load_config(
+        {
+            **base_env,
+            "TTS_PROVIDER": "piper",
+            "TTS_INSTRUCTIONS": "giọng ấm",
+        }
+    )
+    with pytest.raises(ConfigError, match="TTS_INSTRUCTIONS"):
+        cfg.validate()
+
+
 @pytest.mark.parametrize(("raw", "expected"), [("false", False), ("0", False), ("true", True)])
 def test_interruptions_flag(base_env, raw, expected):
     assert load_config({**base_env, "ALLOW_INTERRUPTIONS": raw}).allow_interruptions is expected

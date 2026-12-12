@@ -48,18 +48,28 @@ quadrantChart
 | --- | --- | --- |
 | `VAD_STOP_SECS` | Im lặng bao lâu thì Pipecat bắt đầu kiểm tra "người dùng đã nói xong chưa" (mô hình smart-turn quyết định cuối cùng; nếu cho là chưa xong, bot chờ thêm). Nhỏ: nhanh, dễ cắt lời. Lớn: chậm, tự nhiên hơn khi ngập ngừng. Mặc định 0.2 là giá trị Pipecat khuyến nghị; giá trị khác gây cảnh báo `differs from the recommended default` trong log (không phải lỗi) | 0.2 / 0.6 / 1.0 |
 | `LLM_MODEL` | Model nhỏ ra token đầu nhanh hơn | `gpt-4.1-mini` vs `gpt-4.1` |
-| `LLM_MAX_TOKENS` | Câu trả lời dài → nói lâu, tốn tiền | 150 / 300 |
+| `LLM_MAX_TOKENS` | Câu trả lời dài → nói lâu, tốn tiền | 150 / 300 / 450 |
 | `KB_TOP_K` | Nhiều kết quả → prompt dài hơn, chậm hơn một chút | 1 / 3 |
 | `STT_PROVIDER=deepgram` | STT streaming, thường nhanh hơn | cần `DEEPGRAM_API_KEY` |
+| Groq cho LLM và STT | `LLM_BASE_URL` và `STT_BASE_URL` trỏ tới `https://api.groq.com/openai/v1`; model ví dụ `openai/gpt-oss-20b` và `whisper-large-v3-turbo` | Dùng Groq key trong `OPENAI_API_KEY`; kiểm tra khả năng function calling của model |
+| `TTS_PROVIDER=piper` | TTS tiếng Việt cục bộ, không cần dịch vụ API | Lần đầu cần internet tải voice model; Piper có giấy phép GPL-3.0 |
 
 Đọc số đo: log terminal in dòng có `TTFB` cho từng service (bật bởi `enable_metrics=True`).
+
+Đã benchmark 5 câu eval bằng `python scripts/benchmark_post_stt_latency.py`: 150 tokens =
+1.346 s trung bình trên 3 lượt có audio; 300 = 2.613 s trên 5 lượt; 450 = 6.636 s trên
+5 lượt. Đây là thời gian từ transcript có sẵn tới frame Piper đầu tiên, gồm gọi Groq,
+retrieval và TTS local; không gồm microphone, VAD, STT, WebRTC hoặc phát loa. Kết quả một
+lần chạy: chọn 300 vì đủ 5/5 audio; 150 nhanh hơn trên các lượt thành công nhưng thiếu 2/5
+câu trả lời, còn 450 chậm hơn. Bảng chi tiết ở
+[`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Chất lượng câu trả lời
 
 | Tham số | Tác động |
 | --- | --- |
 | `LLM_TEMPERATURE` | Thấp (0–0.3): bám tài liệu, ổn định. Cao: tự nhiên hơn nhưng dễ "sáng tác" |
-| `KB_MIN_SCORE` | Cao: từ chối nhiều hơn (an toàn). Thấp: trả lời được nhiều hơn nhưng dễ lấy nhầm mục |
+| `KB_MIN_SCORE` | Cao: từ chối nhiều hơn (an toàn). Thấp: trả lời được nhiều hơn nhưng dễ lấy nhầm mục. Giá trị local `0.55` vẫn đạt eval offline 21/21; khi thử Piper→Whisper bằng tiếng tổng hợp, một số transcript sai thuật ngữ bị từ chối thay vì trả lời nhầm |
 | `AGENT_PERSONA` | Giọng điệu. Không đưa kiến thức vào persona — kiến thức để trong `knowledge/` |
 | Heading trong `faq.md` | Retrieval so khớp heading nặng hơn phần trả lời: viết heading chứa từ khoá người dùng hay nói |
 

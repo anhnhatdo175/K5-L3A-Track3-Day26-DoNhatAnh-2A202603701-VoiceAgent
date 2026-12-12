@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 LLM_PROVIDERS = ("openai", "anthropic")
 STT_PROVIDERS = ("openai", "deepgram")
-TTS_PROVIDERS = ("openai", "cartesia")
+TTS_PROVIDERS = ("openai", "cartesia", "piper")
 
 # Provider -> biến môi trường chứa API key.
 API_KEY_ENV = {
@@ -59,6 +59,7 @@ class AgentConfig:
 
     stt_provider: str = "openai"
     stt_model: str = ""
+    stt_base_url: str = ""
 
     tts_provider: str = "openai"
     tts_model: str = ""
@@ -105,6 +106,8 @@ class AgentConfig:
             errors.append(f"KNOWLEDGE_PATH không tồn tại: {self.knowledge_path}")
         if self.tts_provider == "cartesia" and not _looks_like_uuid(self.tts_voice):
             errors.append("TTS_VOICE với cartesia phải là voice id dạng UUID")
+        if self.tts_provider == "piper" and self.tts_instructions:
+            errors.append("TTS_INSTRUCTIONS không được Piper hỗ trợ; hãy để trống")
 
         for provider in sorted(self.required_providers()):
             env_name = API_KEY_ENV.get(provider)
@@ -122,7 +125,8 @@ class AgentConfig:
             "llm": f"{self.llm_provider}:{self.model_for('llm') or 'default'}"
             + (f" @ {self.llm_base_url}" if self.llm_base_url else ""),
             "llm params": f"temperature={self.llm_temperature}, max_tokens={self.llm_max_tokens}",
-            "stt": f"{self.stt_provider}:{self.model_for('stt') or 'default'}",
+            "stt": f"{self.stt_provider}:{self.model_for('stt') or 'default'}"
+            + (f" @ {self.stt_base_url}" if self.stt_base_url else ""),
             "tts": f"{self.tts_provider}:{self.model_for('tts') or 'default'} "
             f"voice={self.tts_voice} speed={self.tts_speed}",
             "vad": f"stop_secs={self.vad_stop_secs}, confidence={self.vad_confidence}",
@@ -130,6 +134,7 @@ class AgentConfig:
             **{
                 API_KEY_ENV[p]: mask_secret(self.api_key(p))
                 for p in sorted(self.required_providers())
+                if p in API_KEY_ENV
             },
         }
 
@@ -166,6 +171,7 @@ def load_config(env: Mapping[str, str] | None = None) -> AgentConfig:
         llm_max_tokens=_parse(errors, "LLM_MAX_TOKENS", get("LLM_MAX_TOKENS", "300"), int),
         stt_provider=get("STT_PROVIDER", "openai").lower() or "openai",
         stt_model=get("STT_MODEL"),
+        stt_base_url=get("STT_BASE_URL"),
         tts_provider=get("TTS_PROVIDER", "openai").lower() or "openai",
         tts_model=get("TTS_MODEL"),
         tts_voice=get("TTS_VOICE", "marin"),

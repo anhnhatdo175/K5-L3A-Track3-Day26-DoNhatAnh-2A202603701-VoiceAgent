@@ -8,6 +8,7 @@ from voice_agent.cli import EVAL_PATH, MIN_EVAL_ACCURACY
 from voice_agent.config import load_config
 from voice_agent.evaluation import accuracy, load_cases, run_eval
 from voice_agent.knowledge import KnowledgeBase
+from voice_agent.tools import search_knowledge
 
 from .conftest import ROOT
 
@@ -21,7 +22,11 @@ def test_eval_file_rejects_missing_expect(tmp_path):
 
 def test_project_eval_set_meets_accuracy(base_env):
     """Khi đổi knowledge base, phải cập nhật eval/questions.json cho khớp."""
-    env = {**base_env, "KNOWLEDGE_PATH": str(ROOT / "knowledge" / "faq.md")}
+    env = {
+        **base_env,
+        "KNOWLEDGE_PATH": str(ROOT / "knowledge" / "faq.md"),
+        "KB_MIN_SCORE": "0.55",
+    }
     cfg = load_config(env)
     kb = KnowledgeBase.from_file(cfg.knowledge_path)
     cases = load_cases(EVAL_PATH)
@@ -32,6 +37,20 @@ def test_project_eval_set_meets_accuracy(base_env):
     results = run_eval(kb, cfg, cases)
     failed = [(r.case.question, r.got) for r in results if not r.passed]
     assert accuracy(results) >= MIN_EVAL_ACCURACY, f"Sai: {failed}"
+
+
+def test_conservative_threshold_rejects_unrelated_stt_match(base_env):
+    env = {
+        **base_env,
+        "KNOWLEDGE_PATH": str(ROOT / "knowledge" / "faq.md"),
+        "KB_MIN_SCORE": "0.55",
+    }
+    cfg = load_config(env)
+    kb = KnowledgeBase.from_file(cfg.knowledge_path)
+
+    result = search_knowledge(kb, cfg, "Cho toi hoi Parkinson hoat dong ra sao")
+
+    assert result["found"] is False
 
 
 def test_example_submission_stays_correct(base_env):

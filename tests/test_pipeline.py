@@ -57,6 +57,40 @@ def test_openai_compatible_base_url(base_env):
     assert "localhost:11434" in str(llm._client.base_url)
 
 
+def test_openai_compatible_stt_base_url(base_env):
+    cfg = load_config({**base_env, "STT_BASE_URL": "https://api.groq.com/openai/v1"})
+    stt = build_stt(cfg)
+    assert "api.groq.com/openai/v1" in str(stt._client.base_url)
+
+
+def test_piper_factory_uses_local_vietnamese_voice(base_env, monkeypatch):
+    from pipecat.services.piper import tts as piper_tts
+
+    captured = {}
+
+    class FakePiper:
+        Settings = piper_tts.PiperTTSService.Settings
+
+        def __init__(self, *, settings):
+            captured["settings"] = settings
+
+    monkeypatch.setattr(piper_tts, "PiperTTSService", FakePiper)
+    cfg = load_config(
+        {
+            **base_env,
+            "TTS_PROVIDER": "piper",
+            "TTS_VOICE": "vi_VN-vais1000-medium",
+            "TTS_INSTRUCTIONS": "",
+            "TTS_SPEED": "1.25",
+        }
+    )
+    cfg.validate()
+    build_tts(cfg)
+
+    assert captured["settings"].voice == "vi_VN-vais1000-medium"
+    assert captured["settings"].length_scale == pytest.approx(0.8)
+
+
 def test_tool_registers_on_llm(base_env):
     from voice_agent.knowledge import KnowledgeBase
 

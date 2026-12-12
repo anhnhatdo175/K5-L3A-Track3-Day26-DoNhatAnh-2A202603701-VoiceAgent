@@ -54,6 +54,9 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def ping_provider(cfg, provider: str) -> tuple[bool, str]:
     """Gọi một API rẻ (liệt kê model) để xác nhận key dùng được. Không tốn token."""
+    if provider == "piper":
+        return True, "TTS cục bộ, không cần API key"
+
     import httpx
 
     key = cfg.api_key(provider)
@@ -126,7 +129,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 1
     cmd = [sys.executable, "-m", "voice_agent.bot", "--host", args.host, "--port", str(args.port)]
     print(f"→ Mở trình duyệt: http://localhost:{args.port}/client  (Ctrl+C để dừng)")
-    return subprocess.call(cmd, env=os.environ.copy())
+    child_env = os.environ.copy()
+    child_env["PYTHONIOENCODING"] = "utf-8"
+    return subprocess.call(cmd, env=child_env)
 
 
 def has_video_link(text: str) -> bool:

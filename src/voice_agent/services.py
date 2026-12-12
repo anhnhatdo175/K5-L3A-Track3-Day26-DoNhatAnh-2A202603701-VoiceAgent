@@ -29,6 +29,7 @@ def build_stt(cfg: AgentConfig):
 
         return OpenAISTTService(
             api_key=cfg.api_key("openai"),
+            **_drop_empty(base_url=cfg.stt_base_url),
             settings=OpenAISTTService.Settings(
                 **_drop_empty(model=model, language=_language(cfg.language))
             ),
@@ -94,6 +95,19 @@ def build_tts(cfg: AgentConfig):
             settings=CartesiaTTSService.Settings(
                 **_drop_empty(model=model, voice=cfg.tts_voice, language=_language(cfg.language))
             ),
+        )
+    if cfg.tts_provider == "piper":
+        from pipecat.services.piper.tts import PiperTTSService
+
+        return PiperTTSService(
+            settings=PiperTTSService.Settings(
+                **_drop_empty(
+                    model=model,
+                    voice=cfg.tts_voice,
+                    language=_language(cfg.language),
+                    length_scale=1 / cfg.tts_speed,
+                )
+            )
         )
     raise ValueError(f"TTS provider không hỗ trợ: {cfg.tts_provider}")
 
